@@ -37,9 +37,9 @@ install(TARGETS
 )
 
 install(DIRECTORY
-  include/
-  launch/
-  config/
+  include
+  launch
+  config
   DESTINATION share/${PROJECT_NAME}
 )
 

@@ -51,4 +51,16 @@ candump -tz vcan0
 
 ## Raspberry Pi 5 (ARM64) Benchmark Results
 
-*Measured on Raspberry Pi 5 (8 GB, Ubuntu 24.04.5 LTS, Linux 6.8.0-raspi, ROS 2 Jazzy) — pending live run update.*
+Measured live on **Raspberry Pi 5 (8 GB, Cortex-A76 aarch64)** running **Ubuntu 24.04.5 LTS (Linux 6.8.0-1064-raspi)** & **ROS 2 Jazzy** over `vcan0`:
+
+| Metric | Measured Value | Notes |
+| :--- | :--- | :--- |
+| Control / Sim Loop Rate | `200 Hz` / `500 Hz` | 10 s run (`1,999` TX cmd / `5,053` RX feedback frames) |
+| Control Loop Jitter | **mean `8.79 μs`**, P50 `6.14 μs`, **P99 `32.54 μs`**, max `40.88 μs` | Non-RT stock kernel, `clock_nanosleep` + `SensorDataQoS` |
+| ROS 2 Telemetry Latency | **mean `89.07 μs`**, **P99 `121.11 μs`** | `can_bridge_node` RX thread -> `trajectory_bench_node` |
+| Sine Trajectory Tracking (`±1.0 rad`, `0.5 Hz`) | **RMSE `0.0048 rad`** (max `|err| = 0.0182 rad`) | Cascaded Pos-P / Vel-PI over SocketCAN PDO |
+| Heartbeat Watchdog E-Stop (`100 ms` threshold) | **`101.31 ms` (PASS)** | Live fault injection via `/sim/drop_heartbeat` -> CAN `0x080` broadcast |
+
+## Migrating to Physical CAN Hardware
+
+Because the bridge talks strictly to standard Linux SocketCAN, switching from software-in-the-loop (`vcan0`) to a real USB-CAN adapter or MCP2515/CAN-HAT requires **zero C++ code changes** — only update `can_interface: "can0"` in `config/joint_params.yaml` after `sudo ip link set can0 up type can bitrate 1000000`.

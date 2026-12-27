@@ -125,7 +125,7 @@ class TrajectoryBenchNode : public rclcpp::Node {
       cmd_pub_->publish(cmd);
       tx_frames_++;
 
-      if ((tx_frames_ % static_cast<uint64_t>(control_rate_hz_)) == 0) {
+      if ((tx_frames_ % std::max<uint64_t>(1, static_cast<uint64_t>(control_rate_hz_ / 2.0))) == 0) {
         RCLCPP_INFO(get_logger(),
                     "[t=%4.1fs] state=%-17s target=%+6.3f rad  actual=%+6.3f rad  err=%+6.3f rad",
                     elapsed_s, last_state_str_.c_str(), target_pos, last_actual_pos_,
@@ -179,9 +179,13 @@ class TrajectoryBenchNode : public rclcpp::Node {
         << "  P50=" << p50_jitter << "  P99=" << p99_jitter << "  max=" << max_jitter << "\n"
         << "  ROS2 Telemetry Lat : mean=" << mean_lat << " us  P99=" << p99_lat << " us\n"
         << "  Sine Tracking RMSE : " << std::setprecision(4) << rmse << " rad  (max |err|=" << max_abs_err_ << " rad)\n"
-        << "  Watchdog E-Stop    : " << std::setprecision(2)
-        << (fault_received_ ? (std::to_string(wdog_reaction_ms_) + " ms (PASS)") : "N/A") << "\n"
-        << "=========================================================================";
+        << "  Watchdog E-Stop    : " << std::setprecision(2);
+    if (fault_received_) {
+      oss << wdog_reaction_ms_ << " ms (PASS)\n";
+    } else {
+      oss << "N/A\n";
+    }
+    oss << "=========================================================================";
     RCLCPP_INFO(get_logger(), "%s", oss.str().c_str());
   }
 
