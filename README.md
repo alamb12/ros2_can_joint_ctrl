@@ -61,6 +61,16 @@ Measured live on **Raspberry Pi 5 (8 GB, Cortex-A76 aarch64)** running **Ubuntu 
 | Sine Trajectory Tracking (`±1.0 rad`, `0.5 Hz`) | **RMSE `0.0048 rad`** (max `|err| = 0.0182 rad`) | Cascaded Pos-P / Vel-PI over SocketCAN PDO |
 | Heartbeat Watchdog E-Stop (`100 ms` threshold) | **`101.31 ms` (PASS)** | Live fault injection via `/sim/drop_heartbeat` -> CAN `0x080` broadcast |
 
+### Verified `candump -tz vcan0` E-Stop Capture
+
+```text
+(010.081990)  vcan0  181   [8]  00 27 FF 7A FD BF 00 08   # OPERATION_ENABLED (00 27), torque = +0.08 N*m
+(010.083469)  vcan0  080   [2]  EE 04                     # Watchdog broadcasts E-Stop (0x04 = HEARTBEAT_LOST)
+(010.083993)  vcan0  181   [8]  10 08 FF 79 FD C4 00 00   # 0.52 ms later: FAULT latched (10 08), torque = 0.00 N*m
+```
+
+Full sanitized build, unit test, benchmark, and `candump` log: [`docs/pi5_verification_log.txt`](docs/pi5_verification_log.txt).
+
 ## Migrating to Physical CAN Hardware
 
 Because the bridge talks strictly to standard Linux SocketCAN, switching from software-in-the-loop (`vcan0`) to a real USB-CAN adapter or MCP2515/CAN-HAT requires **zero C++ code changes** — only update `can_interface: "can0"` in `config/joint_params.yaml` after `sudo ip link set can0 up type can bitrate 1000000`.

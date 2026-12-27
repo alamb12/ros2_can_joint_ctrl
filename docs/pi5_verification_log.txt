@@ -1,0 +1,70 @@
+# Raspberry Pi 5 (8GB, ARM64) Hardware Verification & CAN Capture Log
+# Captured: 2026-12-27 (CST) on Ubuntu 24.04.5 LTS (GNU/Linux 6.8.0-1064-raspi aarch64)
+
+## 1. Environment Check
+ROS2 OK : jazzy (packages: 194)
+g++  OK : g++ (Ubuntu 13.3.0-6ubuntu2~24.04.2) 13.3.0
+vcan OK : vcan0            UNKNOWN        <NOARP,UP,LOWER_UP>
+
+## 2. Build & Unit Test
+Starting >>> ros2_can_joint_ctrl
+Finished <<< ros2_can_joint_ctrl [28.2s]
+
+Summary: 1 package finished [28.4s]
+[PASS] All core CAN codec, CiA 402 FSM, and JointPlant tests passed! (final pos=1.00002 rad)
+
+## 3. Closed-Loop Launch & ARM64 Real-Time Benchmark
+[INFO] [joint_sim_node-1]: process started with pid [10486]
+[INFO] [can_bridge_node-2]: process started with pid [10487]
+[INFO] [trajectory_bench_node-3]: process started with pid [10488]
+[joint_sim_node-1] [INFO] [joint_sim_node]: Simulated servo joint 1 online on 'vcan0' (physics=500Hz, hb=50Hz)
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: Trajectory benchmark started: 200 Hz for 10.0 s (sine amp=1.00 rad, f=0.50 Hz)
+[can_bridge_node-2] [INFO] [can_bridge_node]: CAN bridge online on 'vcan0' (node_id=1, hb_timeout=100ms)
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 1.0s] state=OPERATION_ENABLED target=+0.000 rad  actual=+0.000 rad  err=+0.000 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 2.0s] state=OPERATION_ENABLED target=-0.000 rad  actual=+0.012 rad  err=-0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 3.0s] state=OPERATION_ENABLED target=+0.000 rad  actual=-0.012 rad  err=+0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 4.0s] state=OPERATION_ENABLED target=-0.000 rad  actual=+0.012 rad  err=-0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 5.0s] state=OPERATION_ENABLED target=+0.000 rad  actual=-0.012 rad  err=+0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 6.0s] state=OPERATION_ENABLED target=-0.000 rad  actual=+0.012 rad  err=-0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 7.0s] state=OPERATION_ENABLED target=+0.000 rad  actual=-0.012 rad  err=+0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 8.0s] state=OPERATION_ENABLED target=-0.000 rad  actual=+0.012 rad  err=-0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: [t= 9.0s] state=OPERATION_ENABLED target=+0.000 rad  actual=-0.012 rad  err=+0.012 rad
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]: Benchmark motion complete -> injecting heartbeat dropout to test watchdog...
+[joint_sim_node-1] [WARN] [joint_sim_node]: Heartbeat dropout INJECTED
+[can_bridge_node-2] [ERROR] [can_bridge_node]: SAFETY TRIP -> HEARTBEAT_TIMEOUT_105ms (CAN E-Stop 0x080 sent)
+[trajectory_bench_node-3] [WARN] [trajectory_bench_node]: Received 'FAULT:HEARTBEAT_TIMEOUT_105ms' in 101.31 ms after heartbeat dropout!
+[trajectory_bench_node-3] [INFO] [trajectory_bench_node]:
+================ ARM64 ROS2 + SocketCAN BENCHMARK REPORT ================
+  Control Rate       : 200.00 Hz  (duration: 10.00 s)
+  TX Cmd / RX FB     : 1999 / 5053 frames
+  Loop Jitter (us)   : mean=8.79  P50=6.14  P99=32.54  max=40.88
+  ROS2 Telemetry Lat : mean=89.07 us  P99=121.11 us
+  Sine Tracking RMSE : 0.0048 rad  (max |err|=0.0182 rad)
+  Watchdog E-Stop    : 101.306738 ms (PASS)
+=========================================================================
+[INFO] [trajectory_bench_node-3]: process has finished cleanly [pid 10488]
+[INFO] [launch]: process[trajectory_bench_node-3] was required: shutting down launched system
+[INFO] [can_bridge_node-2]: process has finished cleanly [pid 10487]
+[INFO] [joint_sim_node-1]: process has finished cleanly [pid 10486]
+
+## 4. SocketCAN Bus Capture (candump -tz vcan0)
+# Startup: TPDO 0x181 (00 40 = SWITCH_ON_DISABLED) + Heartbeat 0x701 (temp 0x24 = 36C)
+ (000.000000)  vcan0  181   [8]  00 40 00 00 00 00 00 00
+ (000.000017)  vcan0  701   [4]  00 00 00 24
+ (000.002012)  vcan0  181   [8]  00 40 00 00 00 00 00 00
+ (000.003982)  vcan0  181   [8]  00 40 00 00 00 00 00 00
+ (000.005981)  vcan0  181   [8]  00 40 00 00 00 00 00 00
+
+# Watchdog E-Stop Event (t = 10.083s):
+# 010.081990: OPERATION_ENABLED (00 27), pos=-0.134 rad, vel=-0.577 rad/s, torque=+0.08 N*m
+# 010.083469: Bridge watchdog broadcasts CAN E-Stop 0x080 [EE 04] (0x04 = HEARTBEAT_LOST)
+# 010.083993: 0.52 ms later, joint latches FAULT (10 08) and zeroes torque output (00 00)
+ (010.075989)  vcan0  181   [8]  00 27 FF 7D FD 71 00 09
+ (010.077990)  vcan0  181   [8]  00 27 FF 7C FD 8C 00 08
+ (010.079988)  vcan0  181   [8]  00 27 FF 7B FD A6 00 08
+ (010.081990)  vcan0  181   [8]  00 27 FF 7A FD BF 00 08
+ (010.083469)  vcan0  080   [2]  EE 04
+ (010.083993)  vcan0  181   [8]  10 08 FF 79 FD C4 00 00
+ (010.085997)  vcan0  181   [8]  10 08 FF 78 FD CA 00 00
+ (010.088035)  vcan0  181   [8]  10 08 FF 76 FD D0 00 00
+ (010.089999)  vcan0  181   [8]  10 08 FF 75 FD D5 00 00
